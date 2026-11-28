@@ -8,7 +8,7 @@
  * input file is fixed and no timestamps, randomness or network
  * are involved.
  */
-import { copyFileSync, mkdirSync } from "node:fs";
+import { copyFileSync, mkdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -17,6 +17,18 @@ const source: string = join(here, "entry.png");
 const outputDir: string = "/output";
 const output: string = join(outputDir, "entry.png");
 
+// The bounty requires at most 1 MiB and 1024x1024; refuse to write a
+// wrong-sized file instead of silently producing an invalid entry.
+const MAX_BYTES = 1024 * 1024;
+const sourceSize = statSync(source).size;
+if (sourceSize > MAX_BYTES) {
+  throw new Error(`entry.png is ${sourceSize} bytes, over the 1 MiB limit`);
+}
+
 mkdirSync(outputDir, { recursive: true });
 copyFileSync(source, output);
-console.log(`Wrote ${output}`);
+const writtenSize = statSync(output).size;
+if (writtenSize !== sourceSize) {
+  throw new Error(`wrote ${writtenSize} bytes, expected ${sourceSize}`);
+}
+console.log(`Wrote ${output} (${writtenSize} bytes)`);
